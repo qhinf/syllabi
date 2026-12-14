@@ -67,6 +67,14 @@ jobs:
       - run: |
           python build.py
 
+      # Source maps are only requested by browser developer tools, but they
+      # take up a large part of the site size (the same files are copied into
+      # every edition), so leave them out of the published site
+      - name: Remove source maps
+        run: |
+          find _build -type f -name '*.map' -print -delete | wc -l | xargs echo "Removed source maps:"
+          du -sh _build
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
