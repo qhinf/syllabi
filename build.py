@@ -1,4 +1,5 @@
 import os
+import html
 import re
 import shutil
 import subprocess
@@ -49,6 +50,47 @@ def get_repo_remote_url(repo: Repo):
             .removesuffix(".git") \
             .replace("git@github.com:", "https://github.com/")
 
+def format_license_html(license_id: str) -> str:
+    """Render an SPDX license identifier as a link, with icons for Creative Commons licenses."""
+    cc_match = re.fullmatch(r"CC-((?:BY|NC|ND|SA)(?:-(?:NC|ND|SA))*)-(\d\.\d)", license_id)
+    if cc_match is not None:
+        parts, cc_version = cc_match.groups()
+        part_list = parts.lower().split("-")
+        url = f"https://creativecommons.org/licenses/{'-'.join(part_list)}/{cc_version}/"
+        icons = [ "cc" ] + part_list
+    elif license_id == "CC0-1.0":
+        url = "https://creativecommons.org/publicdomain/zero/1.0/"
+        icons = [ "cc", "zero" ]
+    else:
+        url = f"https://spdx.org/licenses/{license_id}.html"
+        icons = []
+
+    label = html.escape(f"CC {parts.upper()} {cc_version}" if cc_match else license_id)
+    result = f'<a href="{html.escape(url)}">{label}</a>'
+    for icon in icons:
+        result += f'<img src="https://mirrors.creativecommons.org/presskit/icons/{icon}.svg" alt="" ' \
+            'style="max-width: 1em;max-height:1em;margin-left: .2em;">'
+    return result
+
+def apply_copyright(config: dict, copyright_year: int):
+    """Set the copyright notice, based on the optional `license` and `copyright_start` fields."""
+    license_id = config.pop("license", None)
+    copyright_start = config.pop("copyright_start", None)
+
+    years = str(copyright_year)
+    if copyright_start is not None and int(copyright_start) != copyright_year:
+        years = f"{copyright_start} - {copyright_year}"
+    config["copyright"] = years
+
+    notice = f"© Copyright {html.escape(years)} Q-vakken."
+    if license_id:
+        notice = f"© Copyright {html.escape(years)} Q-vakken. Beschikbaar onder {format_license_html(str(license_id))}"
+
+    if not "sphinx" in config: config["sphinx"] = {}
+    if not "config" in config["sphinx"]: config["sphinx"]["config"] = {}
+    if not "html_context" in config["sphinx"]["config"]: config["sphinx"]["config"]["html_context"] = {}
+    config["sphinx"]["config"]["html_context"]["copyright_html"] = notice
+
 # Read the base configuration file into a Python dictionary
 with open("_config_base.yml", mode = "r") as config_base_file:
     config_base = yaml.safe_load(config_base_file)
@@ -72,7 +114,7 @@ def build_content():
     new_config = merge({}, config_base, config)
 
     new_config["author"] = "Q-vak Informatica + " + ", ".join(authors)
-    new_config["copyright"] = str(copyright_year)
+    apply_copyright(new_config, copyright_year)
 
     if not "sphinx" in new_config: new_config["sphinx"] = {}
     if not "config" in new_config["sphinx"]: new_config["sphinx"]["config"] = {}
@@ -182,8 +224,8 @@ for module in os.listdir(get_repo_path()):
 
             if suffix is not None:
                 new_ref_config["title"] = ref_config["title"] + f" ({suffix.capitalize()})"
-            new_ref_config["author"] = "Q-vak Informatica + " + ", ".join(authors)
-            new_ref_config["copyright"] = str(copyright_year)
+            new_ref_config["author"] = "Q-vakken + " + ", ".join(authors)
+            apply_copyright(new_ref_config, copyright_year)
 
             if not "sphinx" in new_ref_config: new_ref_config["sphinx"] = {}
             if not "config" in new_ref_config["sphinx"]: new_ref_config["sphinx"]["config"] = {}
