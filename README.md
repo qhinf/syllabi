@@ -41,3 +41,13 @@ Update alle edities naar de nieuwste versie die op GitHub staat:
 ```
 git submodule update --remote
 ```
+
+## Ontdubbelen van bestanden
+
+Iedere editie bevat een eigen kopie van de themabestanden (fonts, scripts, stylesheets) en vaak dezelfde afbeeldingen en slides-assets. Het script `dedupe.py` slaat identieke bestanden één keer op in `_assets/` en past de verwijzingen in HTML- en CSS-bestanden aan. Bestanden die mogelijk door JavaScript worden ingeladen worden met rust gelaten, en na afloop controleert het script of er geen verwijzingen kapot zijn gegaan.
+
+De build voert dit alleen echt uit als de repository-variabele `DEDUPE_ASSETS` op `true` staat ([instellen](https://github.com/qhinf/syllabi/settings/variables/actions)), of bij een handmatige run met de optie *dedupe* aangevinkt. Anders laat de build alleen zien hoeveel het zou schelen. Lokaal:
+
+```
+python dedupe.py --dry-run --verbose _build
+```
