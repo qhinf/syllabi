@@ -8,6 +8,11 @@ on:
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      dedupe:
+        description: "Store identical files only once (also when the DEDUPE_ASSETS variable is not set)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,6 +78,21 @@ jobs:
       - name: Remove source maps
         run: |
           find _build -type f -name '*.map' -print -delete | wc -l | xargs echo "Removed source maps:"
+          du -sh _build
+
+      # Store identical files (theme files, fonts, images, slide assets) only
+      # once, in _assets, and rewrite the references in HTML and CSS. Enabled
+      # by setting the repository variable DEDUPE_ASSETS to "true", or with the
+      # dedupe input of a manual run. Otherwise only reports what it would save.
+      - name: Deduplicate files
+        env:
+          DEDUPE: ${{ inputs.dedupe || vars.DEDUPE_ASSETS == 'true' }}
+        run: |
+          if [ "$DEDUPE" = "true" ]; then
+            python dedupe.py --verbose _build
+          else
+            python dedupe.py --dry-run --verbose _build
+          fi
           du -sh _build
 
       - uses: actions/configure-pages@v6
